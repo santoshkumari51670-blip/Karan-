@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "AppListing": {
+      "title": "AppListing",
+      "description": "An Android app catalog entry stored in the top-level apps collection and scoped to its owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated user who owns or published this app entry."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the app (1 to 60 characters)."
+        },
+        "developer": {
+          "type": "string",
+          "description": "Developer or publisher studio name (1 to 60 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Full app description (1 to 600 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Games",
+            "Productivity",
+            "Social",
+            "Tools",
+            "Finance",
+            "Photography",
+            "Health",
+            "Music",
+            "Education",
+            "Shopping"
+          ],
+          "description": "Store category used for filtering."
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "Optional HTTPS URL for the app icon image (0 to 500 characters)."
+        },
+        "iconColor": {
+          "type": "string",
+          "description": "Optional hex color string used for generated squircle icon badge (e.g., #01875F)."
+        },
+        "iconGlyph": {
+          "type": "string",
+          "description": "Optional glyph key for fallback vector icon inside the app badge."
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "Optional HTTPS download or landing page URL (0 to 500 characters)."
+        },
+        "version": {
+          "type": "string",
+          "description": "Semantic version label (1 to 32 characters)."
+        },
+        "sizeMb": {
+          "type": "number",
+          "description": "App package size in megabytes (0 to 50000)."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Average user rating from 0.0 to 5.0."
+        },
+        "downloadsCount": {
+          "type": "integer",
+          "description": "Total simulated/recorded download count (>= 0)."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the app appears in the featured banner carousel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on every mutation."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "developer",
+        "description",
+        "category",
+        "version",
+        "sizeMb",
+        "rating",
+        "downloadsCount",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InstalledApp": {
+      "title": "InstalledApp",
+      "description": "A record of an app installed by a specific user in their personal library.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "description": "Document ID of the corresponding app in the apps collection."
+        },
+        "appName": {
+          "type": "string",
+          "description": "Snapshot of the installed app name (1 to 60 characters)."
+        },
+        "developer": {
+          "type": "string",
+          "description": "Snapshot of the installed app developer (1 to 60 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Games",
+            "Productivity",
+            "Social",
+            "Tools",
+            "Finance",
+            "Photography",
+            "Health",
+            "Music",
+            "Education",
+            "Shopping"
+          ],
+          "description": "Category of the installed app."
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "Optional icon URL of the installed app."
+        },
+        "iconColor": {
+          "type": "string",
+          "description": "Optional fallback hex color of the installed app icon."
+        },
+        "iconGlyph": {
+          "type": "string",
+          "description": "Optional fallback glyph key of the installed app icon."
+        },
+        "version": {
+          "type": "string",
+          "description": "Installed app version label (1 to 32 characters)."
+        },
+        "sizeMb": {
+          "type": "number",
+          "description": "Installed app package size in megabytes (0 to 50000)."
+        },
+        "installedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on install."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": [
+        "appId",
+        "appName",
+        "developer",
+        "category",
+        "version",
+        "sizeMb",
+        "installedAt",
+        "updatedAt"
+      ]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "A user rating and review stored under an app document in the apps collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the authenticated reviewer."
+        },
+        "appId": {
+          "type": "string",
+          "description": "Document ID of the reviewed app."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Reviewer display name (1 to 60 characters)."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Review text (1 to 400 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": [
+        "userId",
+        "appId",
+        "authorName",
+        "rating",
+        "comment",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": {
+        "$ref": "#/entities/AppListing"
+      },
+      "description": "Top-level apps catalog collection scoped to each authenticated user."
+    },
+    "/apps/{appId}/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/AppReview"
+      },
+      "description": "User ratings and reviews for a specific app listing."
+    },
+    "/users/{userId}/installs/{appId}": {
+      "schema": {
+        "$ref": "#/entities/InstalledApp"
+      },
+      "description": "Personal installed apps library nested under each authenticated user."
+    }
+  }
+}

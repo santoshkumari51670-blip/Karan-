@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'Games',
+        'Productivity',
+        'Social',
+        'Tools',
+        'Finance',
+        'Photography',
+        'Health',
+        'Music',
+        'Education',
+        'Shopping'
+      ];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalUrl(data, fieldName) {
+      return !(fieldName in data) || (
+        data[fieldName] is string &&
+        data[fieldName].size() <= 500 &&
+        (data[fieldName] == '' || data[fieldName].matches('^https://.*'))
+      );
+    }
+
+    function isValidOptionalShortString(data, fieldName, maxLen) {
+      return !(fieldName in data) || (
+        data[fieldName] is string &&
+        data[fieldName].size() <= maxLen
+      );
+    }
+
+    // Validation blueprint for AppListing (/apps/{appId})
+    function isValidAppListing(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 60 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 600 &&
+        isValidCategory(data.category) &&
+        isValidOptionalUrl(data, 'iconUrl') &&
+        isValidOptionalShortString(data, 'iconColor', 16) &&
+        isValidOptionalShortString(data, 'iconGlyph', 32) &&
+        isValidOptionalUrl(data, 'downloadUrl') &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.sizeMb is number && data.sizeMb >= 0 && data.sizeMb <= 50000 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.downloadsCount is int && data.downloadsCount >= 0 &&
+        data.featured is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation blueprint for InstalledApp (/users/{userId}/installs/{appId})
+    function isValidInstalledApp(data, pathAppId) {
+      return data.appId is string && data.appId == pathAppId &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+        data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 60 &&
+        isValidCategory(data.category) &&
+        isValidOptionalUrl(data, 'iconUrl') &&
+        isValidOptionalShortString(data, 'iconColor', 16) &&
+        isValidOptionalShortString(data, 'iconGlyph', 32) &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.sizeMb is number && data.sizeMb >= 0 && data.sizeMb <= 50000 &&
+        isValidTimestamp(data.installedAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation blueprint for AppReview (/apps/{appId}/reviews/{reviewId})
+    function isValidAppReview(data, pathAppId) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.appId is string && data.appId == pathAppId &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 400 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // Top-level 'apps' collection (scoped to authenticated owner)
+    match /apps/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(appId) &&
+        incoming().keys().hasAll([
+          'userId', 'name', 'developer', 'description', 'category',
+          'version', 'sizeMb', 'rating', 'downloadsCount', 'featured',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'developer', 'description', 'category',
+          'iconUrl', 'iconColor', 'iconGlyph', 'downloadUrl',
+          'version', 'sizeMb', 'rating', 'downloadsCount', 'featured',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidAppListing(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(appId) &&
+        isValidAppListing(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Action 1: Edit app metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'developer', 'description', 'category',
+            'iconUrl', 'iconColor', 'iconGlyph', 'downloadUrl',
+            'version', 'sizeMb', 'rating', 'featured', 'updatedAt'
+          ]) ||
+          // Action 2: Record download increment
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount', 'updatedAt']) &&
+            incoming().downloadsCount == existing().downloadsCount + 1
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(appId) && existing().userId == request.auth.uid;
+
+      // App user reviews subcollection (scoped to authenticated owner)
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(appId) && isValidId(reviewId) && existing().userId == request.auth.uid;
+        allow list: if isSignedIn() && isValidId(appId) && existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(appId) &&
+          isValidId(reviewId) &&
+          incoming().keys().hasAll([
+            'userId', 'appId', 'authorName', 'rating', 'comment', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'appId', 'authorName', 'rating', 'comment', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAppReview(incoming(), appId) &&
+          exists(/databases/$(database)/documents/apps/$(appId));
+
+        allow update: if isSignedIn() &&
+          isValidId(appId) &&
+          isValidId(reviewId) &&
+          isValidAppReview(incoming(), appId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().appId == existing().appId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'rating', 'comment', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(appId) && isValidId(reviewId) && existing().userId == request.auth.uid;
+      }
+    }
+
+    // Per-user installed apps library
+    match /users/{userId}/installs/{appId} {
+      allow get: if isOwner(userId) && isValidId(appId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(appId) &&
+        incoming().keys().hasAll([
+          'appId', 'appName', 'developer', 'category',
+          'version', 'sizeMb', 'installedAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'appId', 'appName', 'developer', 'category',
+          'iconUrl', 'iconColor', 'iconGlyph',
+          'version', 'sizeMb', 'installedAt', 'updatedAt'
+        ]) &&
+        isValidInstalledApp(incoming(), appId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(appId) &&
+        isValidInstalledApp(incoming(), appId) &&
+        incoming().appId == existing().appId &&
+        incoming().installedAt == existing().installedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'developer', 'category',
+          'iconUrl', 'iconColor', 'iconGlyph',
+          'version', 'sizeMb', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(appId);
+    }
+  }
+}
